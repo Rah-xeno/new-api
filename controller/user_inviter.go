@@ -53,8 +53,8 @@ func AdminBindUserInviter(c *gin.Context) {
 		return
 	}
 	for _, id := range []int{userId, updated.InviterId} {
-		if err := model.InvalidateUserCache(id); err != nil {
-			common.SysError(fmt.Sprintf("failed to invalidate user cache for user %d: %s", id, err.Error()))
+		if err := model.PublishUserAuthCache(id); err != nil {
+			common.SysError(fmt.Sprintf("failed to refresh user cache for user %d: %s", id, err.Error()))
 		}
 	}
 	recordManageAuditFor(c, userId, "user.inviter_bind", map[string]interface{}{

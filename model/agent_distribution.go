@@ -356,8 +356,8 @@ func ApplyAgentCommissionSideEffects(outcome *AgentCommissionOutcome) {
 	if outcome.IsFirstTopupOrder {
 		stage = "首充"
 	}
-	RecordLog(outcome.AgentId, LogTypeSystem, fmt.Sprintf("代理分销佣金到账 ¥%.2f，用户 %s %s ¥%.2f，订单号 %s",
-		float64(outcome.CommissionAmount)/100, outcome.InviteeDisplay, stage, float64(outcome.SourceAmount)/100, outcome.SourceTradeNo))
+	RecordLog(outcome.AgentId, LogTypeSystem, common.NewMessage(fmt.Sprintf("代理分销佣金到账 ¥%.2f，用户 %s %s ¥%.2f，订单号 %s",
+		float64(outcome.CommissionAmount)/100, outcome.InviteeDisplay, stage, float64(outcome.SourceAmount)/100, outcome.SourceTradeNo)))
 }
 
 func WithdrawAgentCommission(agentId int, amountCents int64) (*User, error) {

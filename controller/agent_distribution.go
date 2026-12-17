@@ -152,7 +152,7 @@ func AdminWithdrawAgentCommission(c *gin.Context) {
 	if remark := strings.TrimSpace(request.Remark); remark != "" {
 		message += "，备注：" + remark
 	}
-	model.RecordLog(userId, model.LogTypeManage, message)
+	model.RecordLog(userId, model.LogTypeManage, common.NewMessage(message))
 	common.ApiSuccess(c, gin.H{
 		"agent_commission_balance":   updated.AgentCommissionBalance,
 		"agent_commission_total":     updated.AgentCommissionTotal,

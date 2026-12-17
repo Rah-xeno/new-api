@@ -2,12 +2,10 @@
 set -e
 cd "$(dirname "$0")"
 
-echo "=== 构建 default 前端 ==="
+echo "=== 构建前端 ==="
 cd web
 bun install --frozen-lockfile
-cd default
-DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$(cat ../../VERSION) bun run build
-cd ..
+DISABLE_ESLINT_PLUGIN='true' VITE_REACT_APP_VERSION=$(cat ../VERSION) bun run build
 
 echo "=== 交叉编译 Go 后端 (Linux amd64) ==="
 cd ..

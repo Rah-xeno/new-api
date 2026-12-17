@@ -10,7 +10,6 @@ import (
 	"github.com/QuantumNous/new-api/controller"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/gin-contrib/gzip"
-	"github.com/gin-contrib/static"
 	"github.com/gin-gonic/gin"
 )
 
@@ -39,46 +38,56 @@ func isMissingFrontendJavaScript(requestPath string) bool {
 	return extension == ".js" || extension == ".mjs"
 }
 
-// ThemeAssets holds the embedded frontend assets.
-type ThemeAssets struct {
+// WebAssets holds the embedded dashboard frontend assets.
+type WebAssets struct {
 	BuildFS   embed.FS
 	IndexPage []byte
 }
 
-func SetWebRouter(router *gin.Engine, assets ThemeAssets) {
-	webFS := common.EmbedFolder(assets.BuildFS, "web/default/dist")
+func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
+	frontendFS := common.EmbedFolder(assets.BuildFS, "web/dist")
+	compress := gzip.Gzip(gzip.DefaultCompression)
 
-	router.Use(gzip.Gzip(gzip.DefaultCompression))
-	router.Use(middleware.GlobalWebRateLimit())
-	router.Use(middleware.Cache())
-	router.Use(static.Serve("/", webFS))
-	router.NoRoute(func(c *gin.Context) {
-		c.Set(middleware.RouteTagKey, "web")
-		requestPath := c.Request.URL.Path
-		if isMissingFrontendJavaScript(requestPath) {
-			// A cached document can request chunks removed by a newer deployment.
-			// This script works as both a classic script (Rsbuild) and an ES module
-			// (Vite), and forces one cache-busted document reload.
+	router.NoRoute(
+		pluginDispatcher,
+		middleware.RouteTag("web"),
+		func(c *gin.Context) {
+			// ServeFrontendFiles sends build files already compressed.
+			if !frontendFS.Exists("/", c.Request.URL.Path) {
+				compress(c)
+			}
+		},
+		middleware.AccessTokenAudit(),
+		middleware.GlobalWebRateLimit(frontendFS),
+		middleware.Cache(),
+		middleware.ServeFrontendFiles(frontendFS),
+		func(c *gin.Context) {
+			requestPath := c.Request.URL.Path
+			if isMissingFrontendJavaScript(requestPath) {
+				// A cached document can request chunks removed by a newer deployment.
+				// This script works as both a classic script (Rsbuild) and an ES module
+				// (Vite), and forces one cache-busted document reload.
+				c.Header("Cache-Control", "no-store, no-cache, must-revalidate")
+				c.Header("CDN-Cache-Control", "no-store")
+				c.Data(http.StatusOK, "application/javascript; charset=utf-8", []byte(frontendAssetReloadScript))
+				return
+			}
+			if strings.HasPrefix(requestPath, "/v1") ||
+				strings.HasPrefix(requestPath, "/api") ||
+				strings.HasPrefix(requestPath, "/assets") ||
+				strings.HasPrefix(requestPath, "/static") {
+				c.Header("Cache-Control", "no-store")
+				controller.RelayNotFound(c)
+				return
+			}
+			if path.Ext(requestPath) != "" {
+				c.Header("Cache-Control", "no-store")
+				controller.RelayNotFound(c)
+				return
+			}
 			c.Header("Cache-Control", "no-store, no-cache, must-revalidate")
 			c.Header("CDN-Cache-Control", "no-store")
-			c.Data(http.StatusOK, "application/javascript; charset=utf-8", []byte(frontendAssetReloadScript))
-			return
-		}
-		if strings.HasPrefix(requestPath, "/v1") ||
-			strings.HasPrefix(requestPath, "/api") ||
-			strings.HasPrefix(requestPath, "/assets") ||
-			strings.HasPrefix(requestPath, "/static") {
-			c.Header("Cache-Control", "no-store")
-			controller.RelayNotFound(c)
-			return
-		}
-		if path.Ext(requestPath) != "" {
-			c.Header("Cache-Control", "no-store")
-			controller.RelayNotFound(c)
-			return
-		}
-		c.Header("Cache-Control", "no-store, no-cache, must-revalidate")
-		c.Header("CDN-Cache-Control", "no-store")
-		c.Data(http.StatusOK, "text/html; charset=utf-8", assets.IndexPage)
-	})
+			c.Data(http.StatusOK, "text/html; charset=utf-8", assets.IndexPage)
+		},
+	)
 }
