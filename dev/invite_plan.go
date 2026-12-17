@@ -109,6 +109,13 @@ func NormalizeInvitePlanRewardType(value string) string {
 	}
 }
 
+// isQuotaPaymentTrigger reports whether the trigger/source type is a quota
+// payment event (topup or redemption), as opposed to a subscription event.
+func isQuotaPaymentTrigger(value string) bool {
+	value = NormalizeInvitePlanTriggerType(value)
+	return value == InvitePlanTriggerTopup || value == InvitePlanTriggerRedemption
+}
+
 // --- GORM hooks ---
 
 func (p *InvitePlan) BeforeCreate(tx *gorm.DB) error {
@@ -260,8 +267,11 @@ func HandleInviteRewardForPayment(
 	now := common.GetTimestamp()
 
 	for _, plan := range plans {
-		// Trigger type must match
-		if plan.TriggerType != sourceType {
+		// Trigger type must match. "topup" and "redemption" are both quota
+		// payment events and historically rewarded interchangeably, so a plan
+		// configured for either must reward on both. Only "subscription" is
+		// distinct.
+		if plan.TriggerType != sourceType && !(isQuotaPaymentTrigger(plan.TriggerType) && isQuotaPaymentTrigger(sourceType)) {
 			continue
 		}
 
